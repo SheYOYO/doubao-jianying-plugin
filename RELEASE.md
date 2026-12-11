@@ -173,3 +173,12 @@ python scripts/sync_to_github.py .
    服务端其实已经更新了。
 6. **`git ls-tree` 默认把中文文件名转义成八进制**，比对前加 `-c core.quotepath=false`。
 7. **令牌长期有效，别用完删凭据管理器里的那一条**，否则下次要重新走浏览器授权。
+8. **`github.com:443` 可能沙箱内外都不通**（`api.github.com` 却正常）。
+   此时 `sync_to_github.py` 会自动降级到 `api_push.py`（Git Data API）。
+   ⚠ 完全空的仓库用 Git Data API 建 tree 会报 409 "Git Repository is empty"，
+   必须先用 Contents API PUT 一个文件产生首个 commit（脚本已内置这一步）。
+9. **CRLF/LF 会让远端 blob sha 与本地对不上**。`.gitattributes` 用 `* -text`
+   彻底关闭行尾转换，`core.autocrlf=false`，保证两端逐字节一致。
+10. **API 建的提交与本地 git commit 的 SHA 天然不同**（树相同但元数据不同）。
+    判成功不要比 SHA，要比「远端文件树 blob sha == 本地工作区文件 sha」。
+    脚本已用逐字节对账，别被 `git rev-parse HEAD` 的不同误导。
