@@ -1,0 +1,25 @@
+# 大文件 / 下载产物（bootstrap 负责生成）
+jyagent/models/
+jyagent/vendor/node_modules/
+jyagent/vendor/package-lock.json
+
+# 本机记忆与配置
+.workbuddy/
+*.bak
+*.part
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# 测试素材
+tests/assets/
+*.wav
+*.mp4
+
+# 系统
+.DS_Store
+Thumbs.db
+desktop.ini
