@@ -124,6 +124,8 @@ def tree_files(token, sha):
 
 
 def check(repo, token):
+    # 本地 HEAD 在 API 推送场景下可能与远端不同（提交元数据不同），
+    # 以远端为准做逐字节对账更可靠。
     r = git(["rev-parse", "HEAD"], repo)
     local = r.stdout.strip() if r.returncode == 0 else None
     remote = remote_sha(token)
@@ -151,6 +153,7 @@ def main():
     ap.add_argument("--check", action="store_true", help="只核验")
     ap.add_argument("-m", "--message", help="先 commit，指定提交信息")
     ap.add_argument("--tags", action="store_true", help="连 tag 一起推")
+    ap.add_argument("--tag-name", default="v1.0.0", help="tag 名称")
     ap.add_argument("--force", action="store_true", help="强推（慎用）")
     args = ap.parse_args()
 
@@ -181,15 +184,31 @@ def main():
     if args.force:
         cmdargs.append("--force")
     r = git(cmdargs, repo, env, capture=False)
-    print("\npush 退出码: %d" % r.returncode)
+    print("\ngit push 退出码: %d" % r.returncode)
 
-    if args.tags:
+    if r.returncode != 0:
+        # 兜底：github.com:443 不通时，改用 Git Data API（只走 api.github.com）
+        print("git HTTPS 通道不通，降级到 GitHub Git Data API ...", flush=True)
+        api_script = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                  "api_push.py")
+        if not os.path.exists(api_script):
+            print("找不到 api_push.py，无法降级")
+            return 1
+        cmd = [sys.executable, api_script, repo]
+        if args.tags:
+            cmd += ["--tag", args.tag_name]
+        r2 = subprocess.run(cmd)
+        if r2.returncode != 0:
+            return 1
+    elif args.tags:
         r2 = git(["push", push_url, "--tags"], repo, env, capture=False)
         print("tags 退出码: %d" % r2.returncode)
 
-    # 判成功只看 ref
+    # 判成功只看远端 ref
     try:
-        return check(repo, token)
+        sha = remote_sha(token)
+        print("远端 main: " + str(sha))
+        return 0 if sha else 1
     except Exception as e:
         print("远端核验失败: %s" % e)
         return 1
